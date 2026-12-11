@@ -1,0 +1,517 @@
+{
+  "info": {
+    "name": "Course Service",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/api"
+    },
+    {
+      "key": "code",
+      "value": ""
+    },
+    {
+      "key": "otherCode",
+      "value": ""
+    },
+    {
+      "key": "courseId",
+      "value": ""
+    },
+    {
+      "key": "otherId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Create course",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"courseName\": \"Algorithms\",\n  \"courseCode\": \"{{code}}\",\n  \"description\": \"Design and analysis\",\n  \"credits\": 4\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const run = Date.now().toString(36).toUpperCase();",
+              "pm.collectionVariables.set('code', 'A-' + run);",
+              "pm.collectionVariables.set('otherCode', 'B-' + run);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 201', () => pm.response.to.have.status(201));",
+              "const created = pm.response.json().data;",
+              "pm.collectionVariables.set('courseId', created.courseId);",
+              "pm.test('code saved', () => pm.expect(created.courseCode).to.eql(pm.collectionVariables.get('code')));",
+              "pm.test('has Location header', () => pm.response.to.have.header('Location'));",
+              "pm.test('Location points at the gateway', () => pm.expect(pm.response.headers.get('Location')).to.include('/api/courses/'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create second course",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"courseName\": \"Databases\",\n  \"courseCode\": \"{{otherCode}}\",\n  \"description\": \"Design and analysis\",\n  \"credits\": 3\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('otherId', pm.response.json().data.courseId);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create - duplicate code",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"courseName\": \"Algorithms\",\n  \"courseCode\": \"{{code}}\",\n  \"description\": \"Design and analysis\",\n  \"credits\": 4\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 409', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create - missing fields",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 400', () => pm.response.to.have.status(400));",
+              "pm.test('courseName is rejected', () => pm.expect(pm.response.json().fieldErrors).to.have.property('courseName'));",
+              "pm.test('courseCode is rejected', () => pm.expect(pm.response.json().fieldErrors).to.have.property('courseCode'));",
+              "pm.test('credits is rejected', () => pm.expect(pm.response.json().fieldErrors).to.have.property('credits'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create - invalid values",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"courseName\": \"A\",\n  \"courseCode\": \"bad code!\",\n  \"description\": \"Design and analysis\",\n  \"credits\": 11\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 400', () => pm.response.to.have.status(400));",
+              "pm.test('courseName is rejected', () => pm.expect(pm.response.json().fieldErrors).to.have.property('courseName'));",
+              "pm.test('courseCode is rejected', () => pm.expect(pm.response.json().fieldErrors).to.have.property('courseCode'));",
+              "pm.test('credits is rejected', () => pm.expect(pm.response.json().fieldErrors).to.have.property('credits'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create - malformed JSON",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courseName\":"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create - wrong content type",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "text/plain"
+          }
+        ],
+        "url": "{{baseUrl}}/courses",
+        "body": {
+          "mode": "raw",
+          "raw": "hello"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 415', () => pm.response.to.have.status(415));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get all courses",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));",
+              "const ids = pm.response.json().data.map(c => c.courseId);",
+              "pm.test('list contains the new course', () => pm.expect(ids).to.include(Number(pm.collectionVariables.get('courseId'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get course by id",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/courses/{{courseId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get - unknown id",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/courses/999999999"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get - non-numeric id",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/courses/abc"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Update course",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/courses/{{courseId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"courseName\": \"Advanced Algorithms\",\n  \"courseCode\": \"{{code}}\",\n  \"description\": \"Design and analysis\",\n  \"credits\": 5\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('credits updated', () => pm.expect(pm.response.json().data.credits).to.eql(5));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Update - code used by another course",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/courses/{{courseId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"courseName\": \"Algorithms\",\n  \"courseCode\": \"{{otherCode}}\",\n  \"description\": \"Design and analysis\",\n  \"credits\": 4\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 409', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Update - invalid credits",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/courses/{{courseId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"courseName\": \"Algorithms\",\n  \"courseCode\": \"{{code}}\",\n  \"description\": \"Design and analysis\",\n  \"credits\": 0\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 400', () => pm.response.to.have.status(400));",
+              "pm.test('credits is rejected', () => pm.expect(pm.response.json().fieldErrors).to.have.property('credits'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Update - unknown id",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/courses/999999999",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"courseName\": \"Algorithms\",\n  \"courseCode\": \"{{code}}\",\n  \"description\": \"Design and analysis\",\n  \"credits\": 4\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delete course",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/courses/{{courseId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get deleted course",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/courses/{{courseId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delete - already deleted",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/courses/{{courseId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delete second course (cleanup)",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/courses/{{otherId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

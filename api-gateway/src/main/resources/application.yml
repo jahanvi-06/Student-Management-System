@@ -1,0 +1,68 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # A service that is down fails fast; a hung one is cut off with 504. Enrollment creation calls two
+          # other services, so the response timeout is longer than their timeouts combined.
+          httpclient:
+            connect-timeout: 2000   # milliseconds
+            response-timeout: 15s
+          # Required for the gateway to send X-Forwarded-* headers downstream (services use them to build
+          # correct links). Regex of trusted client/proxy addresses: loopback and private networks.
+          # Override with env var SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_TRUSTED_PROXIES.
+          trusted-proxies: '127\.0\.0\.1|0:0:0:0:0:0:0:1|10\..*|192\.168\..*|172\.(1[6-9]|2[0-9]|3[01])\..*'
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowed-origin-patterns: "${CORS_ALLOWED_ORIGINS:http://localhost:*}"
+                allowed-methods: GET,POST,PUT,PATCH,DELETE,OPTIONS
+                allowed-headers: "*"
+          routes:
+            - id: student-service
+              uri: ${STUDENT_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/students/**
+              filters:
+                - StripPrefix=1   # /api/students/1 -> /students/1
+
+            - id: course-service
+              uri: ${COURSE_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/courses/**
+              filters:
+                - StripPrefix=1
+
+            - id: enrollment-service
+              uri: ${ENROLLMENT_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/enrollments/**
+              filters:
+                - StripPrefix=1
+
+            - id: notification-service
+              uri: ${NOTIFICATION_SERVICE_URL:http://localhost:8084}
+              predicates:
+                - Path=/api/notifications/**
+              filters:
+                - StripPrefix=1
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+  endpoint:
+    health:
+      show-details: always
+    gateway:
+      access: read-only   # exposes GET /actuator/gateway/routes for debugging
+
+logging:
+  level:
+    com.sms: DEBUG

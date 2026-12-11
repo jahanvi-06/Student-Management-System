@@ -1,0 +1,83 @@
+server:
+  port: ${SERVER_PORT:8083}
+  # Build links (e.g. the Location header) from the gateway X-Forwarded-* headers.
+  request:
+    header:
+      forwarded:
+        strategy: framework
+        naming: x-forwarded
+        use-prefix: true
+
+spring:
+  application:
+    name: enrollment-service
+
+  jackson:
+    deserialization:
+      accept-float-as-int: false   # reject "studentId": 1.5 instead of silently using 1
+
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/enrollment_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: ${DB_USERNAME:enrollment_user}
+    password: ${DB_PASSWORD:enrollment_pass}
+    hikari:
+      maximum-pool-size: 10
+      pool-name: enrollment-service-pool
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      # 'update' is convenient for local dev; switch to 'validate' + Flyway/Liquibase migrations later.
+      ddl-auto: ${JPA_DDL_AUTO:update}
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          time_zone: UTC
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      # Values are JSON text built by the service.
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 8000
+    consumer:
+      group-id: enrollment-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: record   # commit each offset only after the message was processed
+
+# Custom application settings
+app:
+  kafka:
+    # false = no broker is contacted; events wait in the outbox_events table.
+    enabled: ${KAFKA_ENABLED:true}
+    topics:
+      enrollment-events: enrollment-events
+      enrollment-status-events: enrollment-status-events
+  services:
+    student-service-url: ${STUDENT_SERVICE_URL:http://localhost:8081}
+    course-service-url: ${COURSE_SERVICE_URL:http://localhost:8082}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.sms: DEBUG

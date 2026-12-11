@@ -1,0 +1,47 @@
+server:
+  port: ${SERVER_PORT:8081}
+  # Build links (e.g. the Location header) from the gateway's X-Forwarded-* headers, so clients
+  # see http://localhost:8080/api/students/1 instead of the internal address.
+  request:
+    header:
+      forwarded:
+        strategy: framework
+        naming: x-forwarded   # the gateway's X-Forwarded-Prefix (/api) has no RFC 7239 equivalent
+        use-prefix: true
+
+spring:
+  application:
+    name: student-service
+
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/student_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: ${DB_USERNAME:student_user}
+    password: ${DB_PASSWORD:student_pass}
+    hikari:
+      maximum-pool-size: 10
+      pool-name: student-service-pool
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      # 'update' is convenient for local dev; switch to 'validate' + Flyway/Liquibase migrations later.
+      ddl-auto: ${JPA_DDL_AUTO:update}
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          time_zone: UTC
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.sms: DEBUG
